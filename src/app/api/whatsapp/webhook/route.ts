@@ -27,6 +27,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
+import { transcribeWhatsappVoiceNote } from '@/lib/ai/voice-transcription'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import {
   applyBroadcastRecipientStatus,
@@ -693,7 +694,8 @@ async function processMessage(
   } = await parseMessageContent(
     message,
     accessToken,
-    mirrorMedia ? { accountId } : null
+    mirrorMedia ? { accountId } : null,
+    accountId
   )
 
   // Resolve swipe-reply context if present. A missing parent is fine —
@@ -832,6 +834,27 @@ async function processMessage(
   // so the broadcast's `replied_count` advances (via the aggregate
   // trigger installed in migration 003).
   await flagBroadcastReplyIfAny(accountId, contactRecord.id)
+
+  // ============================================================
+  // Coalesce two consecutive customer messages before replying.
+  // WhatsApp often delivers two quick messages as separate webhooks.
+  // A short debounce plus a "is there a newer inbound?" check lets the
+  // second webhook answer once, with both messages in context, instead
+  // of firing two premature bot replies.
+  // ============================================================
+  if (!interactiveReplyId && (contentText ?? message.text?.body ?? '').trim()) {
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    const { data: newer } = await supabaseAdmin()
+      .from('messages')
+      .select('message_id')
+      .eq('conversation_id', conversation.id)
+      .eq('sender_type', 'customer')
+      .order('created_at', { ascending: false })
+      .limit(1)
+    if (newer && newer.length > 0 && newer[0].message_id !== message.id) {
+      return
+    }
+  }
 
   // ============================================================
   // Flow runner dispatch.
@@ -990,7 +1013,8 @@ async function parseMessageContent(
   accessToken: string,
   // Tenancy + opt-out for the media mirror. Null disables mirroring
   // entirely, which is what the account-level toggle does.
-  mirror: { accountId: string } | null
+  mirror: { accountId: string } | null,
+  accountId?: string
 ): Promise<{
   contentText: string | null
   mediaUrl: string | null
@@ -1131,8 +1155,18 @@ async function parseMessageContent(
 
     case 'audio':
       if (message.audio?.id) {
+        const transcript = accountId
+          ? await transcribeWhatsappVoiceNote({
+              accountId,
+              accessToken,
+              mediaId: message.audio.id,
+            })
+          : null
         return {
           ...empty,
+          contentText: transcript
+            ? `[Voice note transcript] ${transcript}`
+            : '[Voice note received - please listen to the audio]',
           mediaUrl: await verifyAndBuildUrl(message.audio.id),
           mediaType: message.audio.mime_type,
         }
