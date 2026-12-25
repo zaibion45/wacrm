@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   LogOut,
   MessageSquare,
+  QrCode,
   Radio,
   Settings,
   Upload,
@@ -82,6 +83,8 @@ import {
 interface NavItem {
   href: string;
   labelKey: string;
+  /** Optional literal label (for newly added items before locale files catch up). */
+  label?: string;
   icon: typeof LayoutDashboard;
   /**
    * When true, the nav row renders a small "Beta" chip after the label.
@@ -101,6 +104,7 @@ const navItems: NavItem[] = [
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
   { href: "/import", labelKey: "import", icon: Upload },
+  { href: "/connect-whatsapp", labelKey: "connectLiveWhatsapp", label: "Connect Live WhatsApp", icon: QrCode },
 ];
 
 const bottomNavItems = [
@@ -238,7 +242,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                     )}
                   >
                     <item.icon className="h-4 w-4" />
-                    <span className="flex-1">{t(item.labelKey as string)}</span>
+                    <span className="flex-1">{item.label ?? t(item.labelKey as string)}</span>
                     {item.beta && (
                       <span
                         aria-label={t("beta")}

@@ -26,7 +26,7 @@ const POLL_MS = 3000
  * renders the current QR so the user can scan it from the CRM portal even
  * while Meta's Cloud API is restricted (5258005).
  */
-export function WhatsappQrBridge({ compact = false }: { compact?: boolean }) {
+export function WhatsappQrBridge({ compact = false, large = false }: { compact?: boolean; large?: boolean }) {
   const [status, setStatus] = useState<BridgeStatus | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -124,7 +124,12 @@ export function WhatsappQrBridge({ compact = false }: { compact?: boolean }) {
             </span>
           </div>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-[220px_minmax(0,1fr)] sm:items-center">
+          <div
+            className={cn(
+              'grid gap-5 sm:items-center',
+              large ? 'sm:grid-cols-[300px_minmax(0,1fr)]' : 'sm:grid-cols-[220px_minmax(0,1fr)]',
+            )}
+          >
             <div className="flex justify-center sm:justify-start">
               <div className="rounded-xl border border-border bg-white p-2 shadow-sm">
                 {status?.qrData ? (
@@ -133,10 +138,15 @@ export function WhatsappQrBridge({ compact = false }: { compact?: boolean }) {
                     key={status.updatedAt ?? 'qr'}
                     src={status.qrData}
                     alt="WhatsApp linking QR code"
-                    className="size-[200px] object-contain"
+                    className={cn('object-contain', large ? 'size-[280px]' : 'size-[200px]')}
                   />
                 ) : (
-                  <div className="flex size-[200px] items-center justify-center text-muted-foreground">
+                  <div
+                    className={cn(
+                      'flex items-center justify-center text-muted-foreground',
+                      large ? 'size-[280px]' : 'size-[200px]',
+                    )}
+                  >
                     <Loader2 className="size-6 animate-spin" />
                   </div>
                 )}
