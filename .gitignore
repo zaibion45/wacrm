@@ -44,3 +44,5 @@ next-env.d.ts
 
 # supabase
 supabase/.temp/
+
+scripts/wa-web-bridge/node_modules/
