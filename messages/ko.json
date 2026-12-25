@@ -149,7 +149,8 @@
         "perDay": "하루 {count}",
         "unlimited": "일일 한도 없음",
         "disconnected": "WhatsApp 연결 안 됨",
-        "unavailable": "번호 상태를 확인하지 못했습니다"
+        "unavailable": "번호 상태를 확인하지 못했습니다",
+        "restricted": "연결됨 · Meta API 제한됨 (재시도 중)"
       },
       "attention": {
         "waiting": "답장 대기",

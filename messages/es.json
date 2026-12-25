@@ -149,7 +149,8 @@
         "perDay": "{count}/día",
         "unlimited": "Sin límite diario",
         "disconnected": "WhatsApp no conectado",
-        "unavailable": "No se pudo comprobar tu número"
+        "unavailable": "No se pudo comprobar tu número",
+        "restricted": "Conectado · API de Meta restringida (reintentando)"
       },
       "attention": {
         "waiting": "Esperan respuesta",

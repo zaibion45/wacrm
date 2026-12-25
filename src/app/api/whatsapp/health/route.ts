@@ -10,7 +10,7 @@ import {
 } from '@/lib/whatsapp/phone-health'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 
-const CACHE_HEADERS = { 'Cache-Control': 'private, max-age=300' }
+const CACHE_HEADERS = { 'Cache-Control': 'private, max-age=60' }
 
 function reply(body: PhoneHealth) {
   return NextResponse.json(body, { headers: CACHE_HEADERS })
@@ -51,8 +51,13 @@ export async function GET() {
         limit: parseMessagingLimit(info.whatsapp_business_manager_messaging_limit),
       })
     } catch (err) {
-      console.error('[whatsapp/health] lookup failed:', err instanceof Error ? err.message : err)
-      return reply({ state: 'unavailable', ...EMPTY })
+      const message = err instanceof Error ? err.message : String(err)
+      console.error('[whatsapp/health] lookup failed:', message)
+      // Meta 5258005 / "API access blocked." is an app/business-level restriction,
+      // not a broken CRM connection. Report it honestly as restricted so the UI
+      // retries instead of showing a false "disconnected" state.
+      const restricted = /5258005|API access blocked/i.test(message)
+      return reply({ state: restricted ? 'restricted' : 'unavailable', ...EMPTY })
     }
   } catch (err) {
     return toErrorResponse(err)

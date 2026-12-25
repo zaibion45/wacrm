@@ -21,14 +21,20 @@ export function WhatsAppHealthChip() {
 
   useEffect(() => {
     let cancelled = false
-    fetch('/api/whatsapp/health')
-      .then((res) => (res.ok ? (res.json() as Promise<PhoneHealth>) : null))
-      .then((body) => {
-        if (!cancelled && body) setHealth(body)
-      })
-      .catch(() => {})
+    const load = () => {
+      fetch('/api/whatsapp/health', { cache: 'no-store' })
+        .then((res) => (res.ok ? (res.json() as Promise<PhoneHealth>) : null))
+        .then((body) => {
+          if (!cancelled && body) setHealth(body)
+        })
+        .catch(() => {})
+    }
+    load()
+    // Keep retrying automatically so the chip recovers as soon as Meta lifts a restriction.
+    const timer = setInterval(load, 60000)
     return () => {
       cancelled = true
+      clearInterval(timer)
     }
   }, [])
 
@@ -44,12 +50,20 @@ export function WhatsAppHealthChip() {
   const label =
     health.state === 'disconnected'
       ? t('disconnected')
-      : health.state === 'unavailable'
-        ? t('unavailable')
-        : [health.displayPhoneNumber, t(`quality.${health.quality}`), limit].filter(Boolean).join(' · ')
+      : health.state === 'restricted'
+        ? t('restricted')
+        : health.state === 'unavailable'
+          ? t('unavailable')
+          : [health.displayPhoneNumber, t(`quality.${health.quality}`), limit].filter(Boolean).join(' · ')
 
   const dot =
-    health.state === 'connected' ? DOT_CLASS[health.quality] : health.state === 'disconnected' ? DOT_CLASS.RED : DOT_CLASS.UNKNOWN
+    health.state === 'connected'
+      ? DOT_CLASS[health.quality]
+      : health.state === 'disconnected'
+        ? DOT_CLASS.RED
+        : health.state === 'restricted'
+          ? DOT_CLASS.YELLOW
+          : DOT_CLASS.UNKNOWN
 
   return (
     <Link
