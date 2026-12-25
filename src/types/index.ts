@@ -176,6 +176,8 @@ export interface Conversation {
   user_id: string;
   contact_id: string;
   status: ConversationStatus;
+  /** Origin of the thread: 1:1 Cloud API contact, imported WhatsApp group, or channel. */
+  chat_type?: "contact" | "group" | "channel";
   assigned_agent_id?: string;
   last_message_text?: string;
   last_message_at?: string;

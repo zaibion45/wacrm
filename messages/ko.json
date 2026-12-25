@@ -58,7 +58,8 @@
     "defaultAvatar": "아바타",
     "menuProfile": "프로필",
     "menuSettings": "설정",
-    "menuSignOut": "로그아웃"
+    "menuSignOut": "로그아웃",
+    "import": "Import Chats"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"
