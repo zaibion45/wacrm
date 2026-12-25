@@ -46,7 +46,7 @@ function parseWhatsAppTxt(text: string, defaultPhone: string, chatName: string):
     const author = m[3].trim()
     const body = m[4].trim()
     if (!body) continue
-    const self = /^(you|me|admin|owner)$/i.test(author) || (chatName && author.toLowerCase() === chatName.toLowerCase())
+    const self = Boolean(/^(you|me|admin|owner)$/i.test(author) || (chatName && author.toLowerCase() === chatName.toLowerCase()))
     out.push({ author, text: body, at: parseDate(m[1], m[2]), self })
   }
   // Fallback plain lines (e.g. pasted raw chat with no timestamps)

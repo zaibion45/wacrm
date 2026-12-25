@@ -8,7 +8,6 @@ import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import {
-  engineSendInteractiveList,
   engineSendText,
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
@@ -223,47 +222,6 @@ export async function dispatchInboundToAiReply(
       aiGenerated: true,
     })
 
-    // Every AI answer also carries the interactive menu (10 options in
-    // English, within Meta's list caps). Attached as a second message so
-    // the bilingual AI text is never truncated to 1024 characters.
-    await engineSendInteractiveList({
-      accountId,
-      userId: configOwnerUserId,
-      conversationId,
-      contactId,
-      headerText: 'Al Jazeerah Travel & Tours',
-      buttonLabel: 'Open Menu',
-      footerText: '0302-8117949 | 10 AM - 6 PM PKT',
-      bodyText:
-        '*Choose an option / مینو سے انتخاب کریں*\n\n' +
-        'Type *menu* anytime / کبھی بھی *menu* لکھیں۔\n\n' +
-        '*Lahore:* Kot Shahab Ud Din, Main GT Road, Near Fashion House, Shahdara, Lahore\n' +
-        '*GUJRANWALA OFFICE --- MOREMNABAD*\n' +
-        '*Visit our website:* https://aljazeerah.online\n' +
-        '*Join our WhatsApp Channel:* https://whatsapp.com/channel/0029VbCsjbsLtOjADBJyAQ15',
-      sections: [
-        {
-          title: 'Services',
-          rows: [
-            { id: 'umrah_pkg', title: 'Umrah Packages', description: 'Guided booking form' },
-            { id: 'umrah', title: 'Umrah Booking', description: 'Packages, flights & hotels' },
-            { id: 'ticket', title: 'Flight Tickets', description: 'Worldwide booking' },
-            { id: 'visa', title: 'Visa Services', description: 'Work / Study / Visit' },
-            { id: 'hotel', title: 'Hotels & Transport', description: '100m-1500m, shuttle, rooms' },
-          ],
-        },
-        {
-          title: 'Talk & Contact',
-          rows: [
-            { id: 'human', title: 'Talk to Human', description: 'Connect with consultant' },
-            { id: 'md', title: 'MD', description: 'Imran Dhillon' },
-            { id: 'developer', title: 'Developer', description: 'M Shahzaib' },
-            { id: 'mobile', title: 'Mobile Number', description: '0302-8117949' },
-            { id: 'office', title: 'Office & Address', description: 'Lahore, Muridke, Gujranwala' },
-          ],
-        },
-      ],
-    })
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
