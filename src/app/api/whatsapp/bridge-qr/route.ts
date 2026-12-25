@@ -4,7 +4,11 @@ import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
 
 export const dynamic = 'force-dynamic'
 
-const FRESH_MS = 45_000
+// Baileys rotates QR codes roughly every 20s, but a brief sandbox/WhatsApp
+// WebSocket reconnect can pause publishes for a few seconds. Keep showing the
+// last published QR through short hiccups instead of flipping the portal to
+// "offline" while the bridge is actively retrying.
+const FRESH_MS = 180_000
 
 export async function GET() {
   try {

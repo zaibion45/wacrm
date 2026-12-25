@@ -37,10 +37,14 @@ let lastError = ''
 // Publish the rotating QR + live counters to Supabase so the wacrm web portal
 // (hosted on Vercel) can display an always-fresh, auto-refreshing QR.
 let publishing = false
+let pendingQr = false
 async function publishState(includeQr = false) {
+  if (includeQr) pendingQr = true
   if (publishing) return
   publishing = true
   try {
+    const withQr = includeQr || pendingQr
+    pendingQr = false
     const patch = {
       id: 1,
       state: bridgeState,
@@ -50,13 +54,18 @@ async function publishState(includeQr = false) {
       delivered_count: deliveredCount,
       last_error: lastError || null,
     }
-    if (includeQr) {
+    if (withQr) {
       try {
         patch.qr_data = 'data:image/png;base64,' + fs.readFileSync(QR_PNG).toString('base64')
       } catch { /* QR file not written yet */ }
     }
-    const { error } = await db.from('wa_bridge_pairing').upsert(patch, { onConflict: 'id' })
-    if (error) console.error('[bridge] publishState error', error.message)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { error } = await db.from('wa_bridge_pairing').upsert(patch, { onConflict: 'id' })
+      if (!error) return
+      console.error('[bridge] publishState error', error.message)
+      await sleep(500 * (attempt + 1))
+    }
+    if (withQr) pendingQr = true
   } finally { publishing = false }
 }
 
@@ -180,23 +189,33 @@ function signedForward(phone, msgId, body, timestampSec) {
     .catch((e) => console.error('[bridge] proxy error', e.message))
 }
 
-async function syncRecent(sock) {
-  const { chats } = await sock.fetchAllChats({ includeArchived: false })
-  const cutoff = Date.now() - 3 * 24 * 3600 * 1000
-  const recent = chats
-    .filter((c) => Number(c.lastMessageTimestamp || 0) * 1000 >= cutoff)
+// Baileys v6 delivers history via the `messaging-history.set` event rather
+// than `fetchAllChats`. Import the most recent chats/groups/channels + messages
+// into the same CRM tables so historical conversations are visible in the inbox.
+async function syncHistorySet({ chats = [], messages = [] }) {
+  const recentChats = chats
+    .slice()
     .sort((a, b) => Number(b.lastMessageTimestamp || 0) - Number(a.lastMessageTimestamp || 0))
-    .slice(0, 40)
-  console.log(`[bridge] ${chats.length} chats total, syncing ${recent.length} recent chats`)
-  for (const c of recent) {
-    const jid = c.id
-    const name = c.name || c.subject || cleanPhone(jid)
+    .slice(0, 150)
+  for (const c of recentChats) {
+    if (!c?.id) continue
     try {
-      const { messages } = await sock.fetchMessagesFromWA(jid, 60, null, false)
-      const list = Array.isArray(messages) ? messages : Object.values(messages || {})
-      for (const m of list.slice().reverse()) if (m?.message) await storeMessage(m, jid, name)
-    } catch (e) { console.error('[bridge] sync chat error', jid, e.message) }
+      await upsertChat(c.id, c.name || c.subject || cleanPhone(c.id), CHAT_TYPE(c.id))
+    } catch (e) { console.error('[bridge] history chat error', e.message) }
   }
+  const recentMsgs = messages
+    .slice()
+    .sort((a, b) => Number(b.messageTimestamp || 0) - Number(a.messageTimestamp || 0))
+    .slice(0, 500)
+    .reverse()
+  let stored = 0
+  for (const m of recentMsgs) {
+    if (!m?.message || !m.key?.remoteJid) continue
+    try {
+      if (await storeMessage(m, m.key.remoteJid, m.pushName || cleanPhone(m.key.remoteJid))) stored++
+    } catch (e) { console.error('[bridge] history msg error', e.message) }
+  }
+  console.log(`[bridge] history sync: ${recentChats.length} chats, ${stored} new messages`)
 }
 
 const sentFailed = new Set()
@@ -229,7 +248,13 @@ async function deliverFailedBotReplies(sock) {
 async function start() {
   const { state, saveCreds } = await useMultiFileAuthState('./auth-live')
   const { version } = await fetchLatestBaileysVersion()
-  sock = makeWASocket({ version, auth: state, printQRInTerminal: false, browser: ['wacrm', 'Chrome', '1.0'] })
+  sock = makeWASocket({
+    version,
+    auth: state,
+    printQRInTerminal: false,
+    browser: ['wacrm', 'Chrome', '1.0'],
+    shouldSyncHistoryMessage: () => true,
+  })
   sock.ev.on('creds.update', saveCreds)
   sock.ev.on('connection.update', async ({ connection, qr, lastDisconnect }) => {
     if (qr) {
@@ -243,7 +268,6 @@ async function start() {
       connectedAt = new Date().toISOString()
       console.log('[bridge] CONNECTED — live mirror active')
       await publishState(true)
-      await syncRecent(sock).catch((e) => console.error('[bridge] recent sync error', e))
     }
     if (connection === 'close') {
       bridgeState = 'waiting'
@@ -253,6 +277,9 @@ async function start() {
       await publishState(true)
       if (code !== DisconnectReason.loggedOut) setTimeout(start, 3000)
     }
+  })
+  sock.ev.on('messaging-history.set', async (payload) => {
+    await syncHistorySet(payload).catch((e) => console.error('[bridge] history error', e.message))
   })
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return

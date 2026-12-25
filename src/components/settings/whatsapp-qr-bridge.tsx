@@ -120,7 +120,7 @@ export function WhatsappQrBridge({ compact = false, large = false }: { compact?:
           <div className="flex items-center gap-3 rounded-lg border border-status-warning/30 bg-status-warning/5 px-4 py-3 text-sm text-muted-foreground">
             <Loader2 className="size-4 shrink-0 animate-spin text-status-warning" />
             <span>
-              Bridge is reconnecting and generating a fresh QR. This page refreshes automatically every few seconds.
+              Bridge is restarting and generating a fresh QR. Wait a few seconds — this page refreshes automatically every 3 seconds.
             </span>
           </div>
         ) : (
